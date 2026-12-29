@@ -19,7 +19,8 @@ import type { Recovered } from "@/lib/shards/vault";
 import { cn } from "@/utils/cn";
 import { Icon, shardShape, shardTone } from "./Glyphs";
 import { ScanDialog } from "./ScanDialog";
-import type { StageState } from "./stage-state";
+import { useReducedMotion } from "@/lib/expressive/use-reduced-motion";
+import { TIMING, glide, type StageState } from "./stage-state";
 
 /* ----------------------------------------------------------------- state -- */
 
@@ -96,7 +97,7 @@ export function useRecovery() {
     Promise.all([
       unlockInWorker(shards.map((s) => s.bytes)),
       // Give the last shard time to land before the pieces fuse.
-      new Promise((done) => setTimeout(done, 750)),
+      new Promise((done) => setTimeout(done, TIMING.land + 300)),
     ]).then(
       ([result]) => {
         if (stale || from !== round.current) return;
@@ -289,6 +290,7 @@ const PREVIEWABLE = /^(image\/(png|jpe?g|gif|webp|avif)|video\/|audio\/)/;
 function Opened({ recovered, problems, onStartOver }: { recovered: Recovered; problems: string[]; onStartOver: () => void }) {
   const { meta, content } = recovered;
   const snackbar = useSnackbar();
+  const calm = useReducedMotion();
   const text = useMemo(() => (meta.kind === "text" ? new TextDecoder().decode(content) : ""), [meta, content]);
   const [url, setUrl] = useState("");
 
@@ -309,7 +311,11 @@ function Opened({ recovered, problems, onStartOver }: { recovered: Recovered; pr
   }
 
   return (
-    <div className="flex flex-col gap-4 transition-[opacity,translate] delay-500 spring-spatial-slow starting:translate-y-4 starting:opacity-0">
+    <div
+      className="flex flex-col gap-4 starting:translate-y-4 starting:opacity-0"
+      // Appear once the shards have fused.
+      style={{ transition: calm ? "none" : glide(["opacity", "translate"], 900, TIMING.home + TIMING.fuse * 0.5) }}
+    >
       <div>
         <h2 className="text-headline-small">Whole again</h2>
         <p className="text-body-medium break-all text-on-surface-variant">

@@ -55,6 +55,30 @@ export async function lock(content: Bytes, meta: Meta, k: number, n: number): Pr
   );
 }
 
+/**
+ * Reopens freshly made shards and compares the result with the original, so
+ * nobody deletes their only copy on trust.
+ *
+ * One `unlock` of all n shards checks every checksum and every Reed-Solomon
+ * chunk. It only uses k of the key shares, so the rest are checked separately
+ * (cheap, however large the file is).
+ */
+export async function verify(shards: Bytes[], content: Bytes, meta: Meta, k: number): Promise<void> {
+  const fail = () => new Error("The new shards failed their check. Keep your original and try again.");
+  const opened = await unlock(shards);
+  if (opened.rejected.length || !equalBytes(opened.content, content)) throw fail();
+  if (JSON.stringify(opened.meta) !== JSON.stringify(meta)) throw fail();
+
+  const parsed = await Promise.all(shards.map(parseShard));
+  const keyFrom = async (from: number) =>
+    (await combine(parsed.slice(from, from + k).map((s) => s.keyShare))) as Bytes;
+  const key = await keyFrom(0);
+  for (let done = k; done < parsed.length; done += k) {
+    if (!equalBytes(await keyFrom(Math.min(done, parsed.length - k)), key)) throw fail();
+  }
+  if (!parsed.every((s) => equalBytes(s.iv, parsed[0].iv))) throw fail();
+}
+
 /** All ways of choosing `k` items, smallest indices first. */
 function* combinations<T>(items: T[], k: number, start = 0, picked: T[] = []): Generator<T[]> {
   if (picked.length === k) {

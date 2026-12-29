@@ -1,9 +1,10 @@
 /** Choose something, choose k of n, shatter it, and hand out the pieces. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/expressive/alert";
 import { Button, type ButtonStatus } from "@/components/expressive/button";
 import { ConnectedButton, ConnectedButtonGroup } from "@/components/expressive/button-group";
 import { Card } from "@/components/expressive/card";
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from "@/components/expressive/dialog";
 import { FileUpload } from "@/components/expressive/file-upload";
 import { NumberField } from "@/components/expressive/number-field";
 import { Shape } from "@/components/expressive/shape";
@@ -17,7 +18,8 @@ import { download } from "@/lib/shards/download";
 import { cn } from "@/utils/cn";
 import { Icon, shardShape, shardTone } from "./Glyphs";
 import { PrintSheet } from "./PrintSheet";
-import type { StageState } from "./stage-state";
+import { useReducedMotion } from "@/lib/expressive/use-reduced-motion";
+import { TIMING, glide, type StageState } from "./stage-state";
 
 interface Result {
   shards: Bytes[];
@@ -175,6 +177,20 @@ export function SplitView({ state, update }: Props) {
 function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: () => void; notify: (m: string) => void }) {
   const { shards, set, needed } = result;
   const [zipping, setZipping] = useState(false);
+  const calm = useReducedMotion();
+  const [confirming, setConfirming] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  // The shards only exist in this tab until they've been saved.
+  useEffect(() => {
+    if (saved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = ""; // Older browsers need this as well.
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saved]);
   const fitsQr = shards[0].length <= MAX_QR_BYTES;
   const fileName = (i: number) => `shard-${set}-${i + 1}of${shards.length}.shard`;
 
@@ -183,6 +199,7 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
     try {
       const entries = Object.fromEntries(shards.map((shard, i) => [fileName(i), shard]));
       download(await zipInWorker(entries), `shards-${set}.zip`, "application/zip");
+      setSaved(true);
     } catch {
       notify("Couldn’t build the zip. Download the shards one by one.");
     } finally {
@@ -204,16 +221,27 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
       <div>
         <h2 className="text-headline-small">{shards.length} shards, any {needed} open it</h2>
         <p className="text-body-medium text-on-surface-variant">
-          Set {set}. Give them to different people or places.
+          Set {set}. Checked: they reopen to an exact copy of the original.
         </p>
       </div>
+
+      <Alert type="info">
+        Give each shard to a different person or place. The zip{fitsQr && " and the printed page"} hold
+        {fitsQr ? "" : "s"} every shard, so once they’re handed out, delete your copies
+        {fitsQr && " and leftover cards"}.
+      </Alert>
 
       <ul className="flex flex-col gap-2">
         {shards.map((shard, i) => (
           <li
             key={i}
-            className="transition-[opacity,translate] spring-spatial-default starting:translate-y-3 starting:opacity-0"
-            style={{ transitionDelay: `${900 + i * 70}ms` }}
+            className="starting:translate-y-3 starting:opacity-0"
+            // Each row appears as its shard lands on the stage.
+            style={{
+              transition: calm
+                ? "none"
+                : glide(["opacity", "translate"], 800, TIMING.strain + TIMING.crack + TIMING.fly * 0.7 + i * TIMING.stagger),
+            }}
           >
             <Card variant="filled" shape="large" className="flex-row items-center gap-3 bg-surface-container-low py-2 ps-3 pe-2">
               <Shape name={shardShape(i)} className={cn("size-9", shardTone(i))} />
@@ -243,10 +271,26 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
             Print QR cards
           </Button>
         )}
-        <Button variant="text" onClick={onStartOver}>
+        <Button variant="text" onClick={() => setConfirming(true)}>
           Start over
         </Button>
       </div>
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="max-w-sm">
+          <DialogTitle>Discard these shards?</DialogTitle>
+          <DialogDescription>
+            Anything you haven’t downloaded, copied or printed will be gone. Keep your original unless enough shards are
+            safely stored.
+          </DialogDescription>
+          <DialogActions>
+            <Button variant="text" onClick={() => setConfirming(false)}>
+              Keep them
+            </Button>
+            <Button onClick={onStartOver}>Discard</Button>
+          </DialogActions>
+        </DialogContent>
+      </Dialog>
 
       {fitsQr && <PrintSheet shards={shards} set={set} needed={needed} />}
     </div>

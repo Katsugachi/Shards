@@ -13,8 +13,10 @@
 import { useEffect, useState } from "react";
 import { Shape } from "@/components/expressive/shape";
 import type { MaterialShapeName } from "@/lib/expressive/tokens/material-shapes";
+import { useReducedMotion } from "@/lib/expressive/use-reduced-motion";
 import { cn } from "@/utils/cn";
 import { Icon, shardShape, shardTone } from "./Glyphs";
+import { TIMING, glide } from "./stage-state";
 
 export type StageMode = "rest" | "busy" | "split" | "gather" | "whole";
 
@@ -34,6 +36,7 @@ const BUSY_CYCLE: MaterialShapeName[] = ["cookie-12", "soft-burst", "clover-8", 
 const RADIUS = 38; // ring radius, in % of the stage
 const CORE_SIZE = 46; // diameter of the whole item, in % of the stage
 const PIECE_SCALE = 0.46; // a shard's size relative to the whole item
+const SLOW_MORPH = { dampingRatio: 0.9, stiffness: 9 }; // about two and a half seconds
 
 /** Ring position of slot i, as an offset from the centre in % of the stage. */
 function ringPoint(i: number, count: number) {
@@ -66,14 +69,21 @@ const UNCUT = `polygon(${Array.from({ length: 12 }, (_, p) => polar((p / 11) * 3
 /* ------------------------------------------------------------- component -- */
 
 export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props) {
+  // With reduced motion, everything simply appears in place.
+  const calm = useReducedMotion();
+  const move = (properties: string[], duration: number, delay = 0) =>
+    calm ? "none" : glide(properties, duration, delay);
   // The split plays in three beats: 0 trembling, 1 cracked open, 2 flown apart.
   const [beat, setBeat] = useState(0);
   useEffect(() => {
     setBeat(0);
     if (mode !== "split") return;
-    const timers = [setTimeout(() => setBeat(1), 380), setTimeout(() => setBeat(2), 850)];
+    const timers = [
+      setTimeout(() => setBeat(1), calm ? 0 : TIMING.strain),
+      setTimeout(() => setBeat(2), calm ? 0 : TIMING.strain + TIMING.crack),
+    ];
     return () => timers.forEach(clearTimeout);
-  }, [mode]);
+  }, [mode, calm]);
 
   // While busy, keep morphing.
   const [tick, setTick] = useState(0);
@@ -149,12 +159,15 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
         className={cn(
           "absolute inset-0 m-auto transition-[opacity,scale] spring-spatial-default",
           !coreVisible && "scale-90 opacity-0",
-          // When rebuilding, wait for the shards to arrive before appearing.
-          mode === "whole" && "delay-500",
           // A split swaps instantly to identical-looking wedges.
           mode === "split" && "transition-none",
         )}
-        style={{ width: `${CORE_SIZE}%`, height: `${CORE_SIZE}%` }}
+        style={{
+          width: `${CORE_SIZE}%`,
+          height: `${CORE_SIZE}%`,
+          // When rebuilding, surface only as the shards reach the centre.
+          transition: mode === "whole" ? move(["opacity", "scale"], TIMING.fuse, TIMING.home * 0.8) : undefined,
+        }}
       >
         <Shape
           name={mode === "busy" ? BUSY_CYCLE[tick % BUSY_CYCLE.length] : CORE}
@@ -176,24 +189,37 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
           return (
             <div
               key={i}
-              className="pointer-events-none absolute inset-0 m-auto transition-[translate,scale] spring-spatial-slow motion-reduce:transition-none"
+              className="pointer-events-none absolute inset-0 m-auto"
               style={{
                 width: `${CORE_SIZE}%`,
                 height: `${CORE_SIZE}%`,
                 translate: `${at.x * reach}% ${at.y * reach}%`,
                 scale: flown ? PIECE_SCALE : 1,
-                animation: beat === 0 ? "tremble 0.19s linear infinite" : undefined,
+                transition: flown
+                  ? move(["translate", "scale"], TIMING.fly, i * TIMING.stagger)
+                  : move(["translate"], TIMING.crack),
+                animation: beat === 0 && !calm ? `strain ${TIMING.strain}ms linear both` : undefined,
               }}
             >
               <div
-                className="size-full transition-[clip-path] spring-spatial-slow motion-reduce:transition-none"
-                style={{ clipPath: flown ? UNCUT : wedge(i, count) }}
+                className="size-full"
+                style={{
+                  clipPath: flown ? UNCUT : wedge(i, count),
+                  transition: move(["clip-path"], TIMING.fly, i * TIMING.stagger),
+                }}
               >
-                <div className="size-full" style={flown ? { animation: `drift 5s ${i * -0.7}s ease-in-out infinite` } : undefined}>
-                  <Shape name={flown ? shardShape(i) : CORE} speed="slow" className={cn("size-full transition-colors spring-effects-slow", flown ? shardTone(i) : "text-primary-container")} />
+                <div className="size-full" style={flown && !calm ? { animation: `drift 5s ${TIMING.fly + i * TIMING.stagger}ms ease-in-out infinite` } : undefined}>
+                  <Shape
+                    name={flown ? shardShape(i) : CORE}
+                    spring={SLOW_MORPH}
+                    className={cn("size-full", flown ? shardTone(i) : "text-primary-container")}
+                    style={{ transition: move(["color"], TIMING.fly, i * TIMING.stagger) }}
+                  />
                 </div>
               </div>
-              <span className={cn("absolute inset-0 grid place-items-center text-[1.6rem] font-semibold text-white transition-opacity spring-effects-slow", !flown && "opacity-0")}>
+              <span className={cn("absolute inset-0 grid place-items-center text-[1.6rem] font-semibold text-white", !flown && "opacity-0")}
+                style={{ transition: move(["opacity"], 700, TIMING.fly * 0.8 + i * TIMING.stagger) }}
+              >
                 <span className="rounded-full bg-on-surface/55 px-3 leading-snug">{i + 1}</span>
               </span>
             </div>
@@ -210,17 +236,25 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
             <div
               key={shard}
               className={cn(
-                "absolute inset-0 m-auto transition-[translate,scale,rotate,opacity] spring-spatial-default",
-                "starting:scale-0 starting:rotate-180 starting:opacity-0 motion-reduce:transition-none",
-                home && "opacity-0 delay-200",
+                "absolute inset-0 m-auto starting:scale-0 starting:rotate-180 starting:opacity-0",
+                home && "opacity-0",
               )}
               style={{
                 width: `${CORE_SIZE * PIECE_SCALE}%`,
                 height: `${CORE_SIZE * PIECE_SCALE}%`,
                 translate: home ? "0 0" : `${at.x * unit}% ${at.y * unit}%`,
+                // Going home, each shard swells to the size of the whole as it arrives.
+                scale: home ? 1 / PIECE_SCALE : undefined,
+                rotate: home ? "360deg" : undefined,
+                transition: home
+                  ? [
+                      move(["translate", "scale", "rotate"], TIMING.home, slot * TIMING.stagger),
+                      move(["opacity"], TIMING.fuse, TIMING.home * 0.8 + slot * TIMING.stagger),
+                    ].join(", ")
+                  : move(["translate", "scale", "rotate", "opacity"], TIMING.land),
               }}
             >
-              <Shape name={home ? CORE : shardShape(shard)} speed="slow" className={cn("size-full", shardTone(shard))} />
+              <Shape name={home ? CORE : shardShape(shard)} spring={SLOW_MORPH} className={cn("size-full", shardTone(shard))} />
               <span className={cn("absolute inset-0 grid place-items-center text-title-large font-semibold text-white", home && "opacity-0")}>
                 <span className="rounded-full bg-on-surface/55 px-3 leading-snug">{shard + 1}</span>
               </span>

@@ -1,7 +1,7 @@
 /** Runs the heavy work off the main thread so animations stay smooth. */
 import { zipSync } from "fflate";
 import type { Bytes } from "./bytes";
-import { type Meta, type Recovered, lock, unlock } from "./vault";
+import { type Meta, type Recovered, lock, unlock, verify } from "./vault";
 
 export type Request =
   | { type: "lock"; content: Bytes; meta: Meta; k: number; n: number }
@@ -14,8 +14,11 @@ export type Response =
 
 async function run(request: Request): Promise<Bytes[] | Recovered | Bytes> {
   switch (request.type) {
-    case "lock":
-      return lock(request.content, request.meta, request.k, request.n);
+    case "lock": {
+      const shards = await lock(request.content, request.meta, request.k, request.n);
+      await verify(shards, request.content, request.meta, request.k);
+      return shards;
+    }
     case "unlock":
       return unlock(request.files);
     case "zip":
