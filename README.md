@@ -53,6 +53,3 @@ src/components/            app views, including the ShardStage animation
 src/components/expressive  components from https://expressive.grenishrai.pro (MIT)
 src/lib/expressive         their helpers and tokens
 ```
-
-The one change to a library component is a `hideList` prop on `FileUpload`.
-The palette overrides live at the bottom of `src/index.css`.
