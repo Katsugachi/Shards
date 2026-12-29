@@ -1,7 +1,8 @@
 # Shards
 
-Split a file or a secret into pieces. Any few of them bring it back.
-A static site with no server: everything happens in the browser.
+Split a file or a secret into pieces. 
+
+Run it locally!
 
 ```bash
 npm install
@@ -9,6 +10,9 @@ npm run dev                          # local development
 npm run build                        # → dist/index.html (one self-contained file)
 npx tsx --test tests/vault.test.ts   # pipeline tests
 ```
+
+## Demo
+https://katsugachi.github.io/Shards
 
 ## Pipeline
 
