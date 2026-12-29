@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The browser enforces "no uploads": the page may only talk to its own origin. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline' blob: data:; worker-src blob: data:; style-src 'self' 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Split a file or secret into shards. Any few of them bring it back. Runs entirely in your browser." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%230b6bb8'%3E%3Ccircle cx='31' cy='31' r='25'/%3E%3Ccircle cx='69' cy='31' r='25' fill='%234aa3ec'/%3E%3Ccircle cx='31' cy='69' r='25' fill='%238cc7f7'/%3E%3Ccircle cx='69' cy='69' r='25'/%3E%3C/svg%3E" />
+    <title>Shards - split a secret, keep it safe</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
