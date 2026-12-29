@@ -2,7 +2,7 @@
 
 Split a file or a secret into pieces. 
 
-Run it locally!
+Run it locally!: 
 
 ```bash
 npm install
