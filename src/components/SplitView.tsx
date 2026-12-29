@@ -19,7 +19,7 @@ import { cn } from "@/utils/cn";
 import { Icon, shardShape, shardTone } from "./Glyphs";
 import { PrintSheet } from "./PrintSheet";
 import { useReducedMotion } from "@/lib/expressive/use-reduced-motion";
-import { TIMING, glide, type StageState } from "./stage-state";
+import { TIMING, glide, pieceStart, type StageState } from "./stage-state";
 
 interface Result {
   shards: Bytes[];
@@ -240,7 +240,7 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
             style={{
               transition: calm
                 ? "none"
-                : glide(["opacity", "translate"], 800, TIMING.strain + TIMING.crack + TIMING.fly * 0.7 + i * TIMING.stagger),
+                : glide(["opacity", "translate"], 800, pieceStart(i) + TIMING.fly * 0.7),
             }}
           >
             <Card variant="filled" shape="large" className="flex-row items-center gap-3 bg-surface-container-low py-2 ps-3 pe-2">

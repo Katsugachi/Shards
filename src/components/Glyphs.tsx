@@ -6,6 +6,8 @@ const SHAPES: MaterialShapeName[] = [
   "cookie-4", "flower", "clover-4", "sunny", "pentagon", "cookie-9", "clover-8", "gem", "puffy-diamond",
 ];
 const TONES = ["text-[#0b6bb8]", "text-[#4aa3ec]", "text-[#8cc7f7]", "text-[#2585d6]", "text-[#6bb6f3]"];
+const HEX = TONES.map((tone) => tone.slice(6, -1));
+export const shardHex = (i: number) => HEX[i % HEX.length];
 
 export const shardShape = (i: number) => SHAPES[i % SHAPES.length];
 export const shardTone = (i: number) => TONES[i % TONES.length];
