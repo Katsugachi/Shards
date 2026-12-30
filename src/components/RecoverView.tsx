@@ -178,10 +178,11 @@ export function RecoverView({ recovery }: { recovery: Recovery }) {
   if (recovered) return <Opened recovered={recovered} problems={problems} onStartOver={startOver} />;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:flex-1 lg:gap-6">
       <FileUpload
         key={round}
         label="Shards"
+        className={cn(!shards.length && "lg:flex-1 lg:[&>button]:flex-1 lg:[&>button]:justify-center")}
         description=".shard files, or photos of QR cards"
         accept=".shard,image/*"
         multiple
@@ -312,9 +313,9 @@ function Opened({ recovered, problems, onStartOver }: { recovered: Recovered; pr
 
   return (
     <div
-      className="flex flex-col gap-4 starting:translate-y-4 starting:opacity-0"
+      className="flex flex-col gap-4 lg:flex-1 lg:gap-6 starting:translate-y-4 starting:opacity-0"
       // Appear once the shards have fused.
-      style={{ transition: calm ? "none" : glide(["opacity", "translate"], 900, TIMING.home + TIMING.fuse * 0.5) }}
+      style={{ transition: calm ? "none" : glide(["opacity", "translate"], 900, TIMING.mix * 0.85) }}
     >
       <div>
         <h2 className="text-headline-small">Whole again</h2>
@@ -330,15 +331,31 @@ function Opened({ recovered, problems, onStartOver }: { recovered: Recovered; pr
       ))}
 
       {meta.kind === "text" && (
-        <Card variant="filled" shape="large" className="bg-surface-container-low p-4">
-          <pre className="max-h-64 overflow-auto font-mono text-body-medium break-words whitespace-pre-wrap">{text}</pre>
+        <Card variant="filled" shape="large" className="bg-surface-container-low p-4 lg:flex-1 lg:p-6">
+          <pre className="max-h-64 lg:max-h-[55dvh] overflow-auto font-mono text-body-medium break-words whitespace-pre-wrap">{text}</pre>
         </Card>
       )}
-      {url && meta.type.startsWith("image/") && <img src={url} alt={meta.name} className="max-h-72 w-full rounded-shape-large object-contain" />}
-      {url && meta.type.startsWith("video/") && <video src={url} controls className="max-h-72 w-full rounded-shape-large" />}
-      {url && meta.type.startsWith("audio/") && <audio src={url} controls className="w-full" />}
+      {meta.kind === "file" && (
+        <div className="flex flex-col items-center justify-center gap-3 lg:min-h-0 lg:flex-1">
+          {url && meta.type.startsWith("image/") && <img src={url} alt={meta.name} className="max-h-72 w-full rounded-shape-large object-contain lg:max-h-[53dvh]" />}
+          {url && meta.type.startsWith("video/") && <video src={url} controls className="max-h-72 w-full rounded-shape-large bg-black lg:max-h-[53dvh]" />}
+          {url && meta.type.startsWith("audio/") && <audio src={url} controls className="w-full" />}
+          {/* Nothing to preview: show the file itself, so the space isn't bare. */}
+          {!PREVIEWABLE.test(meta.type) && (
+            <div className="flex w-full flex-col items-center justify-center gap-4 self-stretch rounded-shape-extra-large bg-surface-container-low px-6 py-10 text-center lg:flex-1">
+              <span className="relative grid size-28 place-items-center">
+                <Shape name="cookie-9" className="absolute inset-0 size-full text-primary-container" />
+                <span className="relative text-title-large font-semibold text-on-primary-container">
+                  {/\.([a-z0-9]{1,4})$/i.exec(meta.name)?.[1].toUpperCase() ?? <Icon name="file" className="size-10" />}
+                </span>
+              </span>
+              <span className="max-w-full text-title-medium break-all">{meta.name}</span>
+            </div>
+          )}
+        </div>
+      )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 lg:mt-auto">
         {meta.kind === "text" && (
           <Button icon={<Icon name="copy" />} onClick={copy}>
             Copy

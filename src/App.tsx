@@ -56,7 +56,7 @@ function Shards() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 sm:px-8">
+    <div className="mx-auto flex min-h-dvh max-w-[96rem] flex-col px-5 sm:px-8 lg:px-12 xl:px-20">
       <header className="flex items-center justify-between gap-2 py-4">
         <h1 className="text-[1.75rem] font-bold tracking-tight text-primary">
           {/* The clover melts into the wordmark once, on arrival. */}
@@ -65,28 +65,28 @@ function Shards() {
         <HowItWorks />
       </header>
 
-      <main className="grid flex-1 content-start items-start gap-6 py-2 lg:grid-cols-2 lg:gap-16 lg:py-10">
-        <section ref={stageRef} className="flex scroll-mt-4 flex-col items-center gap-3 lg:sticky lg:top-10">
+      <main className="grid flex-1 content-start items-start gap-6 py-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:content-center lg:gap-12 lg:py-4 xl:gap-16">
+        <section ref={stageRef} className="flex scroll-mt-4 flex-col items-center gap-3 lg:sticky lg:top-6 lg:min-h-[min(44rem,calc(100dvh-13rem))] lg:justify-center">
           <ShardStage {...stage} />
-          <p className="text-center text-body-medium text-on-surface-variant">
+          <p className="text-center text-body-medium text-on-surface-variant lg:text-body-large">
             {tab === "split" ? "Break it apart. No single piece tells anything." : "Bring the pieces back together."}
           </p>
         </section>
 
-        <section className="mx-auto w-full max-w-md">
+        <section className="mx-auto w-full max-w-md lg:flex lg:min-h-[min(44rem,calc(100dvh-13rem))] lg:max-w-3xl lg:flex-col lg:p-10">
           {isRecoveryTool ? (
             <RecoverView recovery={recovery} />
           ) : (
-            <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
-              <TabsList variant="segmented" aria-label="Mode" className="mb-5 w-full [&>button]:flex-1">
+            <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="lg:flex lg:flex-1 lg:flex-col">
+              <TabsList variant="segmented" aria-label="Mode" className="mb-5 w-full lg:mb-8 [&>button]:flex-1">
                 <Tab value="split">Split</Tab>
                 <Tab value="recover">Recover</Tab>
               </TabsList>
               {/* Both stay mounted so nothing is lost when switching. */}
-              <TabsPanel value="split" keepMounted className="data-[hidden]:hidden">
+              <TabsPanel value="split" keepMounted className="data-[hidden]:hidden lg:flex lg:flex-1 lg:flex-col lg:data-[hidden]:hidden">
                 <SplitView state={split} update={(patch) => setSplit((s) => ({ ...s, ...patch }))} />
               </TabsPanel>
-              <TabsPanel value="recover" keepMounted className="data-[hidden]:hidden">
+              <TabsPanel value="recover" keepMounted className="data-[hidden]:hidden lg:flex lg:flex-1 lg:flex-col lg:data-[hidden]:hidden">
                 <RecoverView recovery={recovery} />
               </TabsPanel>
             </Tabs>

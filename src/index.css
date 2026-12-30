@@ -559,3 +559,15 @@ body {
     margin: 10mm;
   }
 }
+
+/* Large windows: everything is sized in rem, so it all grows together. */
+@media screen and (min-width: 1680px) and (min-height: 860px) {
+  html {
+    font-size: 118.75%;
+  }
+}
+@media screen and (min-width: 2300px) and (min-height: 1180px) {
+  html {
+    font-size: 137.5%;
+  }
+}

@@ -11,13 +11,13 @@ export interface StageState {
 
 /** Every beat of the break and the reassembly, in milliseconds. Tune the pace here. */
 export const TIMING = {
-  cracks: 2800, // cracks creep out from the centre
-  part: 1400, // the pieces ease apart
-  fly: 3600, // each shard drifts to its place, reshaping as it goes
-  stagger: 220, // pause between one shard setting off and the next
-  land: 1500, // a shard arriving during recovery
-  home: 2800, // shards returning to the centre
-  fuse: 1400, // the whole item surfacing again
+  swell: 900, // a slow breath in while the content is locked
+  cracks: 1800, // cracks creep out from the centre
+  part: 900, // the pieces ease apart
+  fly: 2200, // each shard drifts to its place, reshaping as it goes
+  stagger: 110, // pause between one shard setting off and the next
+  land: 1100, // a shard arriving during recovery
+  mix: 3200, // the shards running together into one
 } as const;
 
 /** Starts gently, lingers, settles softly. */

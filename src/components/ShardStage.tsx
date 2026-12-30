@@ -6,18 +6,18 @@
  *   split   cracks spread, it comes apart, and each piece reshapes as it
  *           drifts out (see Shatter.tsx)
  *   gather  empty outlines wait; shards snap in as you add them
- *   whole   the shards fly home and fuse back into the item
+ *   whole   the shards spiral in and blend into one (see Fuse.tsx)
  *
  * Everything moves with `transform` and `clip-path` on the theme's springs.
  */
-import { useEffect, useState } from "react";
 import { Shape } from "@/components/expressive/shape";
 import type { MaterialShapeName } from "@/lib/expressive/tokens/material-shapes";
 import { useReducedMotion } from "@/lib/expressive/use-reduced-motion";
 import { cn } from "@/utils/cn";
 import { Icon, shardShape, shardTone } from "./Glyphs";
+import { Fuse } from "./Fuse";
 import { Shatter } from "./Shatter";
-import { TIMING, glide } from "./stage-state";
+import { TIMING, glide, pieceStart } from "./stage-state";
 
 export type StageMode = "rest" | "busy" | "split" | "gather" | "whole";
 
@@ -33,11 +33,9 @@ interface Props {
 }
 
 const CORE: MaterialShapeName = "cookie-12";
-const BUSY_CYCLE: MaterialShapeName[] = ["cookie-12", "soft-burst", "clover-8", "cookie-6", "sunny"];
 const RADIUS = 38; // ring radius, in % of the stage
 const CORE_SIZE = 46; // diameter of the whole item, in % of the stage
 const PIECE_SCALE = 0.46; // a shard's size relative to the whole item
-const SLOW_MORPH = { dampingRatio: 0.9, stiffness: 9 }; // about two and a half seconds
 
 /** Ring position of slot i, as an offset from the centre in % of the stage. */
 function ringPoint(i: number, count: number) {
@@ -52,20 +50,11 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
   const calm = useReducedMotion();
   const move = (properties: string[], duration: number, delay = 0) =>
     calm ? "none" : glide(properties, duration, delay);
-  // While busy, keep morphing.
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (mode !== "busy") return;
-    const timer = setInterval(() => setTick((t) => t + 1), 520);
-    return () => clearInterval(timer);
-  }, [mode]);
-
-  const gathering = mode === "gather" || mode === "whole";
-  const coreVisible = mode === "rest" || mode === "busy" || mode === "whole";
+  const coreVisible = mode === "rest" || mode === "busy";
 
   return (
     <div
-      className="relative mx-auto aspect-square w-full max-w-[17rem] select-none sm:max-w-[23rem]"
+      className="relative mx-auto aspect-square w-full max-w-[17rem] select-none sm:max-w-[23rem] lg:max-w-[min(100%,30rem,calc(100dvh-19rem))]"
       role="img"
       aria-label={
         mode === "split"
@@ -88,7 +77,7 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
 
       {/* rest: preview of how many shards there will be */}
       {Array.from({ length: 9 }, (_, i) => {
-        const shown = (mode === "rest" || mode === "busy") && i < count;
+        const shown = (mode === "rest" || mode === "busy" || mode === "split") && i < count;
         const at = ringPoint(i, count);
         return (
           <span
@@ -98,7 +87,13 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
               i < needed ? "bg-primary" : "bg-primary-container",
               !shown && "scale-0",
             )}
-            style={{ left: `${47.75 + (shown ? at.x : 0)}%`, top: `${47.75 + (shown ? at.y : 0)}%` }}
+            style={{
+              left: `${47.75 + (shown ? at.x : 0)}%`,
+              top: `${47.75 + (shown ? at.y : 0)}%`,
+              // They mark where each shard is heading, and give way as it arrives.
+              opacity: mode === "split" ? 0 : 1,
+              transition: mode === "split" ? move(["opacity"], 600, pieceStart(i) + TIMING.fly * 0.7) : undefined,
+            }}
           />
         );
       })}
@@ -132,57 +127,43 @@ export function ShardStage({ mode, count, needed = 0, filled = [], icon }: Props
         style={{
           width: `${CORE_SIZE}%`,
           height: `${CORE_SIZE}%`,
-          // When rebuilding, surface only as the shards reach the centre.
-          transition: mode === "whole" ? move(["opacity", "scale"], TIMING.fuse, TIMING.home * 0.8) : undefined,
+          scale: mode === "busy" && !calm ? "1.07" : undefined,
+          transition: mode === "whole" ? "none" : mode === "busy" ? move(["scale"], TIMING.swell) : undefined,
         }}
       >
-        <Shape
-          name={mode === "busy" ? BUSY_CYCLE[tick % BUSY_CYCLE.length] : CORE}
-          className="size-full text-primary-container transition-[rotate] spring-spatial-slow"
-          style={{ rotate: `${mode === "busy" ? tick * 45 : 0}deg` }}
-        />
+        <Shape name={CORE} className="size-full text-primary-container" />
         <div className="absolute inset-0 grid place-items-center text-on-primary-container">
-          <Icon name={mode === "whole" ? "check" : icon} className="size-[26%]" />
+          <Icon name={icon} className="size-[26%]" />
         </div>
       </div>
 
       {mode === "split" && <Shatter count={count} coreSize={CORE_SIZE} radius={RADIUS} pieceScale={PIECE_SCALE} icon={icon} />}
 
       {/* gather: the shards that have arrived */}
-      {gathering &&
+      {mode === "gather" &&
         filled.map((shard, slot) => {
           const at = ringPoint(slot, count);
-          const home = mode === "whole";
           const unit = 100 / (CORE_SIZE * PIECE_SCALE);
           return (
             <div
               key={shard}
-              className={cn(
-                "absolute inset-0 m-auto starting:scale-0 starting:rotate-180 starting:opacity-0",
-                home && "opacity-0",
-              )}
+              className="absolute inset-0 m-auto starting:scale-0 starting:rotate-180 starting:opacity-0"
               style={{
                 width: `${CORE_SIZE * PIECE_SCALE}%`,
                 height: `${CORE_SIZE * PIECE_SCALE}%`,
-                translate: home ? "0 0" : `${at.x * unit}% ${at.y * unit}%`,
-                // Going home, each shard swells to the size of the whole as it arrives.
-                scale: home ? 1 / PIECE_SCALE : undefined,
-                rotate: home ? "360deg" : undefined,
-                transition: home
-                  ? [
-                      move(["translate", "scale", "rotate"], TIMING.home, slot * TIMING.stagger),
-                      move(["opacity"], TIMING.fuse, TIMING.home * 0.8 + slot * TIMING.stagger),
-                    ].join(", ")
-                  : move(["translate", "scale", "rotate", "opacity"], TIMING.land),
+                translate: `${at.x * unit}% ${at.y * unit}%`,
+                transition: move(["translate", "scale", "rotate", "opacity"], TIMING.land),
               }}
             >
-              <Shape name={home ? CORE : shardShape(shard)} spring={SLOW_MORPH} className={cn("size-full", shardTone(shard))} />
-              <span className={cn("absolute inset-0 grid place-items-center text-title-large font-semibold text-white", home && "opacity-0")}>
+              <Shape name={shardShape(shard)} className={cn("size-full", shardTone(shard))} />
+              <span className="absolute inset-0 grid place-items-center text-title-large font-semibold text-white">
                 <span className="rounded-full bg-on-surface/55 px-3 leading-snug">{shard + 1}</span>
               </span>
             </div>
           );
         })}
+
+      {mode === "whole" && <Fuse shards={filled} count={count} coreSize={CORE_SIZE} radius={RADIUS} pieceScale={PIECE_SCALE} />}
     </div>
   );
 }

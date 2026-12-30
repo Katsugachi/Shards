@@ -75,7 +75,7 @@ export function SplitView({ state, update }: Props) {
       // Let the morph play at least briefly, even for tiny secrets.
       const [shards] = await Promise.all([
         lockInWorker(content, meta, k, n),
-        new Promise((done) => setTimeout(done, 900)),
+        new Promise((done) => setTimeout(done, TIMING.swell)),
       ]);
       update({ status: "idle", result: { shards, set: setLabel(shards[0].subarray(5, 21)), needed: k } });
     } catch (reason) {
@@ -92,7 +92,7 @@ export function SplitView({ state, update }: Props) {
   if (result) return <Pieces result={result} onStartOver={startOver} notify={(message) => snackbar.show({ message })} />;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:flex-1 lg:gap-6">
       <ConnectedButtonGroup
         fill
         aria-label="What to split"
@@ -105,10 +105,11 @@ export function SplitView({ state, update }: Props) {
       </ConnectedButtonGroup>
 
       {/* Kept mounted so switching tabs doesn't lose the chosen file. */}
-      <div className={cn(kind !== "file" && "hidden")}>
+      <div className={cn(kind !== "file" ? "hidden" : "lg:flex lg:flex-1 lg:flex-col")}>
         <FileUpload
           key={round}
           label="File to split"
+          className="lg:flex-1 lg:[&>button]:flex-1 lg:[&>button]:justify-center"
           labels={{ drop: "Drop a file here" }}
           description={`Any kind, up to ${formatSize(MAX_FILE_BYTES)}. It never leaves this device.`}
           maxSize={MAX_FILE_BYTES}
@@ -165,7 +166,7 @@ export function SplitView({ state, update }: Props) {
         </Alert>
       )}
 
-      <Button size="md" disabled={!ready} status={status} statusText={{ loading: "Shattering" }} onClick={shatter}>
+      <Button size="md" className="lg:mt-auto" disabled={!ready} status={status} statusText={{ loading: "Shattering" }} onClick={shatter}>
         Shatter
       </Button>
     </div>
@@ -217,7 +218,7 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:flex-1 lg:gap-5">
       <div>
         <h2 className="text-headline-small">{shards.length} shards, any {needed} open it</h2>
         <p className="text-body-medium text-on-surface-variant">
@@ -231,7 +232,7 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
         {fitsQr && " and leftover cards"}.
       </Alert>
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 lg:gap-3 xl:grid xl:grid-cols-2">
         {shards.map((shard, i) => (
           <li
             key={i}
@@ -262,7 +263,7 @@ function Pieces({ result, onStartOver, notify }: { result: Result; onStartOver: 
         ))}
       </ul>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 lg:mt-auto">
         <Button icon={<Icon name="download" />} loading={zipping} onClick={downloadAll}>
           Download all
         </Button>
